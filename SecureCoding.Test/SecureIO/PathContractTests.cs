@@ -12,14 +12,36 @@ namespace SecureCoding.Test.SecureIO
         private static string BasePath => Path.GetFullPath(Path.Combine(Path.GetTempPath(), "secure-path-contract"));
 
         [TestMethod]
-        [DataRow("report..txt")]
-        [DataRow("..hidden")]
-        public void ConstructionRejectsNamesRejectedByLexicalPolicy(string name)
+        public void ConstructionPreservesWorktreeNameWithEmbeddedDots()
         {
-            Assert.IsFalse(name.IsPathValid());
-            Assert.Throws<InvalidOperationException>(() => SecurePath.ConstructSecurePath(BasePath, name));
-            Assert.Throws<InvalidOperationException>(() => SecurePath.ConstructSecurePath(new[] { BasePath, "child", name }));
-            Assert.Throws<InvalidOperationException>(() => SecurePath.ConstructSecurePathWithSubDirectories(BasePath, name));
+            const string Worktree = "feature-branch-example..a1b2c3d4";
+            var directory = Path.Combine(BasePath, Worktree);
+            var expected = Path.Combine(directory, "fixture.json");
+
+            Assert.AreEqual(expected, SecurePath.CreateSecurePath(expected).ToString());
+            Assert.AreEqual(expected, SecurePath.ConstructSecurePath(directory, "fixture.json").ToString());
+            Assert.AreEqual(expected, SecurePath.ConstructSecurePath(BasePath, Worktree, "fixture.json").ToString());
+            Assert.AreEqual(expected, SecurePath.ConstructSecurePathWithSubDirectories(BasePath, Path.Combine(Worktree, "fixture.json")).ToString());
+        }
+
+        [TestMethod]
+        public void ConstructionRejectsParentSegmentEvenWhenResultWouldStayUnderBase()
+        {
+            var relativePath = Path.Combine("branch..hash", "..", "fixture.json");
+
+            Assert.Throws<InvalidOperationException>(() => SecurePath.CreateSecurePath(relativePath));
+            Assert.Throws<InvalidOperationException>(() => SecurePath.ConstructSecurePathWithSubDirectories(BasePath, relativePath));
+            Assert.Throws<InvalidOperationException>(() => SecurePath.ConstructSecurePath(BasePath, "branch..hash", "..", "fixture.json"));
+        }
+
+        [TestMethod]
+        public void ConstructionRejectsStandaloneParentSegment()
+        {
+            Assert.IsFalse("..".IsPathValid());
+            Assert.Throws<InvalidOperationException>(() => SecurePath.CreateSecurePath(".."));
+            Assert.Throws<InvalidOperationException>(() => SecurePath.ConstructSecurePath(BasePath, ".."));
+            Assert.Throws<InvalidOperationException>(() => SecurePath.ConstructSecurePath(BasePath, "child", ".."));
+            Assert.Throws<InvalidOperationException>(() => SecurePath.ConstructSecurePathWithSubDirectories(BasePath, ".."));
         }
 
         [TestMethod]
@@ -45,6 +67,8 @@ namespace SecureCoding.Test.SecureIO
         [DataRow("safe.txt")]
         [DataRow("README")]
         [DataRow(".hidden")]
+        [DataRow("report..txt")]
+        [DataRow("..hidden")]
         [DataRow("one%percent.txt")]
         public void SuccessfulConstructionAgreesWithExtension(string name)
         {

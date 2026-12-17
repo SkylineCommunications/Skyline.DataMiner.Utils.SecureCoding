@@ -12,7 +12,8 @@
     {
         /// <summary>
         /// Checks whether the specified path is valid by ensuring it is not null, empty, or whitespace,
-        /// and that it does not contain invalid characters for paths or filenames.
+        /// and that it contains neither invalid characters nor parent directory segments.
+        /// Literal double dots in file and directory names are allowed.
         /// </summary>
         /// <param name="path">The path to validate.</param>
         /// <returns>True if the path is valid; otherwise, false.</returns>
@@ -27,7 +28,8 @@
 
         /// <summary>
         /// Checks whether the specified path is valid according to the path rules of the specified platform,
-        /// by ensuring it is not null, empty, or whitespace, and that it does not contain invalid characters for paths or filenames.
+        /// by ensuring it is not null, empty, or whitespace and contains neither invalid characters nor parent directory segments.
+        /// Literal double dots in file and directory names are allowed.
         /// </summary>
         /// <param name="path">The path to validate.</param>
         /// <param name="platform">The platform whose path rules should be applied.</param>
@@ -70,7 +72,7 @@
         internal static bool ContainsInvalidPathCharacters(this string path, OSPlatform platform)
         {
             return path.IndexOfAny(GetInvalidPathChars(platform)) != -1
-                   || path.IndexOf("..") != -1
+                   || ContainsInvalidDotSegment(path, platform)
                    || path.Count(c => c == '%') > 1;
         }
 
@@ -88,6 +90,31 @@
         internal static StringComparison GetPathComparison(OSPlatform platform)
         {
             return platform == OSPlatform.Windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        }
+
+        private static bool ContainsInvalidDotSegment(string path, OSPlatform platform)
+        {
+            if (path.IndexOf("..", StringComparison.Ordinal) < 0)
+            {
+                return false;
+            }
+
+            // The filesystem abstraction recognizes both separators and drive prefixes even on Linux.
+            foreach (var segment in path.Split('\\', '/', ':'))
+            {
+                if (segment == "..")
+                {
+                    return true;
+                }
+
+                // Windows path normalization can discard trailing dots and spaces.
+                if (platform == OSPlatform.Windows && segment.StartsWith("..", StringComparison.Ordinal) && segment.TrimEnd('.', ' ').Length == 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool HasExtension(string filename)

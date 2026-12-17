@@ -17,6 +17,9 @@ namespace SecureCoding.Test.SecureIO
         [DataRow("/opt/skyline dataminer/")]
         [DataRow("/opt/skyline dataminer/filename.txt")]
         [DataRow("relative/path/filename.txt")]
+        [DataRow("/worktrees/branch..hash/report..txt")]
+        [DataRow("branch..hash/..hidden")]
+        [DataRow("/worktrees/.../file.txt")]
         [DataRow("/tmp/2a302e5a2c4d4fdcb22de4c038277b67")]
         // characters that are invalid on Windows but valid on Linux
         [DataRow("/opt/skyline dataminer/file:name.txt")]
@@ -41,6 +44,10 @@ namespace SecureCoding.Test.SecureIO
         [TestMethod]
         // invalid characters in path
         [DataRow("/opt/skyline dataminer/../")]
+        [DataRow("../file.txt")]
+        [DataRow("/branch..hash/..")]
+        [DataRow("/branch..hash//../file.txt")]
+        [DataRow(@"/branch..hash\../file.txt")]
         [DataRow("/opt/skyline\0dataminer/")]
         [DataRow("/opt/%skyline%dataminer")]
         [DataRow("/opt/skyline dataminer/%programfiles%")]
